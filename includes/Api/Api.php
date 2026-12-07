@@ -2,7 +2,7 @@
 
 namespace GesimaticStaticForms\Api;
 
-use Gesimatic\Core\Core;
+use Gesimatic\ActionScheduler\Core\Core as SchedulerCore;
 use GesimaticStaticForms\Core\Setup;
 
 /**
@@ -168,6 +168,14 @@ class Api extends Setup {
 			}
 //			error_log ('Api->manage_user_register_api_request, $role: '.var_export($role,true));
 
+			if (!class_exists(SchedulerCore::class) || !did_action('action_scheduler_init')) {
+				return new \WP_Error(
+					'gesimatic_scheduler_unavailable',
+					__('User registration is temporarily unavailable.', 'gesimatic-static-forms'),
+					['status' => 503]
+				);
+			}
+
 			// 3. Create user WITHOUT a usable password
 
 			$user_id = wp_insert_user([
@@ -191,7 +199,7 @@ class Api extends Setup {
 			update_user_meta($user_id, '_gesimatic_activation_expire', $expire);
 			
 			// We scheduled the cleaning with Action Scheduler
-			Core::instance()->get_queue()->scheduleSingle(
+			SchedulerCore::instance()->get_queue()->scheduleSingle(
 				$expire,                    // momento de ejecución
 				'gesimatic_cleanup_user',      // hook
 				[ $user_id ]                   // argumentos

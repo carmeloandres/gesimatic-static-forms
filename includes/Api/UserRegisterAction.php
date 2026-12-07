@@ -2,9 +2,9 @@
 
 namespace GesimaticStaticForms\Api;
 
-use Gesimatic\Api\Base\CommonResponse;
+use Gesimatic\Api\Middleware\CommonResponse;
 //use Gesimatic\Api\Controllers\AdminController;
-use Gesimatic\Core\Core;
+use Gesimatic\ActionScheduler\Core\Core as SchedulerCore;
 
 use GesimaticStaticForms\Api\Middleware\CredentialValidator;
 use GesimaticStaticForms\Api\Middleware\SignatureValidator;
@@ -109,6 +109,14 @@ class UserRegisterAction {
 
         if (is_array($validated_data) && isset($validated_data['username'], $validated_data['email'], $validated_data['role'])) {
 
+            if (!class_exists(SchedulerCore::class) || !did_action('action_scheduler_init')) {
+                return new \WP_Error(
+                    'gesimatic_scheduler_unavailable',
+                    __('User registration is temporarily unavailable.', 'gesimatic-static-forms'),
+                    ['status' => 503]
+                );
+            }
+
             $user_id = wp_insert_user([
                 'user_login' => $validated_data['username'],
                 'user_email' => $validated_data['email'],
@@ -118,10 +126,20 @@ class UserRegisterAction {
 
             if (is_wp_error($user_id)) return CommonResponse::error();
 
-            update_user_meta($user_id, '_gesimatic_pending_activation', 'pending');
+            $marked_pending = update_user_meta($user_id, '_gesimatic_pending_activation', 'pending');
 
-            self::schedule_cleanup($user_id);
-            self::send_email($user_id);
+            if (!$marked_pending || !self::schedule_cleanup($user_id)) {
+                self::rollback_registration($user_id);
+                return CommonResponse::error(['message' => __('Could not schedule registration cleanup.', 'gesimatic-static-forms')]);
+            }
+
+            if (!self::send_email($user_id)) {
+                if (self::rollback_registration($user_id)) {
+                    SchedulerCore::instance()->get_queue()->cancel('gesimatic_cleanup_user', [$user_id]);
+                }
+
+                return CommonResponse::error(['message' => __('Could not send the registration email.', 'gesimatic-static-forms')]);
+            }
 
             return CommonResponse::success(['message' => 'User registered successfully.']);
         } else {
@@ -133,20 +151,37 @@ class UserRegisterAction {
     /**
      * To schedule cleanup  
      */
-    public static function schedule_cleanup($user_id) {
+    public static function schedule_cleanup($user_id): bool
+    {
+        $expire = time() + DAY_IN_SECONDS;
 
-    		// Time límit (ex: 24h)
-			$expire = time() + DAY_IN_SECONDS;
+        if (!update_user_meta($user_id, '_gesimatic_activation_expire', $expire)) {
+            return false;
+        }
 
-			update_user_meta($user_id, '_gesimatic_activation_expire', $expire);
-			
-			// We scheduled the cleaning with Action Scheduler
-			\Gesimatic\Core\Core::instance()->get_queue()->scheduleSingle(
-				$expire,                    // execution time
-				'gesimatic_cleanup_user',   // hook
-				[ $user_id ]                // arguments
-			);
-    }   
+        return SchedulerCore::instance()->get_queue()->scheduleSingle(
+            $expire,
+            'gesimatic_cleanup_user',
+            [$user_id]
+        ) > 0;
+    }
+
+    private static function rollback_registration(int $user_id): bool
+    {
+        if (is_multisite()) {
+            require_once ABSPATH . 'wp-admin/includes/ms.php';
+            $deleted = wpmu_delete_user($user_id);
+        } else {
+            require_once ABSPATH . 'wp-admin/includes/user.php';
+            $deleted = wp_delete_user($user_id);
+        }
+
+        if (!$deleted) {
+            error_log('Gesimatic Static Forms could not roll back a failed user registration.');
+        }
+
+        return $deleted;
+    }
 
     /**
      * To send email  

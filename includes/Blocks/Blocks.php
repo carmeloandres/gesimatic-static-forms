@@ -92,6 +92,8 @@ class Blocks extends Setup{
             "restUrl" => esc_url_raw( rest_url( 'gesimatic-static-forms/v1/user-register' ) ),
             "nonce" => wp_create_nonce( 'wp_rest' ),
             "warningLabel" => __('Registering user... please wait.','gesimatic-static-forms'),
+            "successLabel" => __('Registration complete. Check your email to set your password.', 'gesimatic-static-forms'),
+            "errorLabel" => __('Registration could not be completed. Please try again.', 'gesimatic-static-forms'),
         ];
         $dataload = json_encode(
             [
@@ -106,7 +108,7 @@ class Blocks extends Setup{
         <form 
             id="<?php echo $atts['formId']; ?>" 
             class="wp-block-gesimatic-static-forms-user-register"
-            data-config='<?php echo json_encode($config); ?>'
+            data-config="<?php echo esc_attr(wp_json_encode($config)); ?>"
         >
             <?php if($atts['showTitle'] == true) { ?>
                 <h2 class='gesimatic-form__title'><?php echo $atts['title']; ?></h2>
@@ -132,7 +134,7 @@ class Blocks extends Setup{
             <input type="text" name="gesimatic_website" style="display:none">
             <input type="hidden" name="gesimatic_dataload" value="<?php echo esc_attr($dataload); ?>">            
             <input type="hidden" name="gesimatic_signature" value="<?php echo esc_attr(hash_hmac('sha256',$dataload,AUTH_KEY)); ?>">
-            <div data-gesimatic="alert" class='gesimatic-alert display-none'></div>
+            <div data-gesimatic="alert" class="gesimatic-alert display-none" role="status" aria-atomic="true"></div>
             <button type="submit" class='gesimatic-form__button' style="background-color:<?php echo $atts['elementsColor']; ?>"><?php echo $atts['buttonLabel']; ?></button>
         </form>
         <?php

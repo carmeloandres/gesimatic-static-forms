@@ -112,6 +112,10 @@ class Core extends Setup {
         $user = get_userdata( $user_id );
         if ( ! $user ) return;
 
+        if (get_user_meta($user_id, '_gesimatic_pending_activation', true) !== 'pending') {
+            return;
+        }
+
         // Obtener la meta de expiración
         $expire = get_user_meta( $user_id, '_gesimatic_activation_expire', true );
 
@@ -130,7 +134,7 @@ class Core extends Setup {
         // $user → objeto WP_User
         
         delete_user_meta($user->ID, '_gesimatic_pending_activation');
-        delete_user_meta($user->ID, '_gesimatic_activation_expires');
+        delete_user_meta($user->ID, '_gesimatic_activation_expire');
 
         error_log("User {$user->user_login} has reset their password");
     }

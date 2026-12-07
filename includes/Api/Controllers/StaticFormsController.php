@@ -3,7 +3,7 @@
 namespace GesimaticStaticForms\Api\Controllers;
 
 use Gesimatic\Api\Permissions\ApiPermissions;
-use Gesimatic\Api\Base\CommonResponse;
+use Gesimatic\Api\Middleware\CommonResponse;
 
 /**
  * Class Api

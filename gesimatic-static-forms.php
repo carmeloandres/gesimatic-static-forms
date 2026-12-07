@@ -12,7 +12,7 @@
  * Plugin Name:         Gesimatic static forms
  * Description:         This plugin provide some static forms to use as a block or a shortcodes and their ows functionality.
  * Version:             1.0
- * Requires at least:   6.2
+ * Requires at least:   6.5
  * Requires PHP:      	7.0
  * Author:              Carmelo Andrés
  * Author URI:          https://carmeloandres.com
@@ -20,7 +20,7 @@
  * License URI:       	https://www.gesimatic/saas-terms
  * Text Domain:         gesimatic-static-forms
  * Domain Path:         /languages
- * Requires Plugins:    gesimatic
+ * Requires Plugins:    gesimatic, gesimatic-action-scheduler
  */ 
 
 defined( 'ABSPATH' ) || exit; // To prevent direct access
@@ -38,7 +38,7 @@ define ('GESIMATIC_STATIC_FORMS_PATH',plugin_dir_path(__FILE__));
 if (function_exists('is_multisite') && is_multisite()) {
     define ('GESIMATIC_STATIC_FORMS_URL',esc_url( network_site_url()).'wp-content/plugins/gesimatic-static-forms/');
 } else { define ('GESIMATIC_STATIC_FORMS_URL',home_url('/wp-content/plugins/gesimatic-static-forms/')); }
-define ('GESIMATIC_STATIC_FORMS_VERSION',425);
+define ('GESIMATIC_STATIC_FORMS_VERSION',426);
 
 /**
  * Loads the Composer autoloader for the plugin.
