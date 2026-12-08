@@ -38,32 +38,34 @@ class UserRegisterAction {
         // check if acction is as expected
         if(isset($params['form']) && ($params['form'] === 'user-register')){
 
-            error_log ('UserRegisterAction validate, $params[gesimatic_website]: '.var_export($params['gesimatic_website'],true));
+            error_log ('UserRegisterAction validate, $params[gesimatic_website]: '.var_export($params['gesimatic_website'] ?? '',true));
             // Check honeypot
             if ( ! empty($params['gesimatic_website'])) {
-                return false; // Honeypot field is filled, likely a bot submission
+                return new \WP_Error('gesimatic_honeypot', __('The form failed the spam check.', 'gesimatic-static-forms'));
             }
 
-            error_log ('UserRegisterAction validate, $params[gesimatic_dataload]: '.var_export($params['gesimatic_dataload'],true));
+            $payload = $params['gesimatic_dataload'] ?? '';
+            $signature = $params['gesimatic_signature'] ?? '';
+            error_log ('UserRegisterAction validate, $params[gesimatic_dataload]: '.var_export($payload,true));
             // Validate signature
-            if ( ! SignatureValidator::validate( $params['gesimatic_dataload'] ?? '', $params['gesimatic_signature'] ?? '')) {
-                return false;
+            if (!is_string($payload) || !is_string($signature) || !SignatureValidator::validate($payload, $signature)) {
+                return new \WP_Error('gesimatic_invalid_signature', __('The form signature is invalid.', 'gesimatic-static-forms'));
             }
 
             // validate json
-             $data = RequestValidator::validate_json($params['gesimatic_dataload']);
+             $data = RequestValidator::validate_json($payload);
 
             error_log ('UserRegisterAction validate, $data: '.var_export($data,true));
 
-             if (!$data) {
-                return false;
+             if (!is_array($data) || !isset($data['post_id'], $data['form_id'])) {
+                return new \WP_Error('gesimatic_invalid_form_data', __('The form data is missing or invalid.', 'gesimatic-static-forms'));
             }
 
             // Check trap_time
             if (isset($data['trap_time']) && ! empty($data['trap_time'])) {
                 $time_diff = time() - intval($data['trap_time']);
                 if ($time_diff < 2) { // Less than 2 seconds
-                    return  false;
+                    return new \WP_Error('gesimatic_submission_too_soon', __('The form was submitted too quickly.', 'gesimatic-static-forms'));
                 }
             }
 
@@ -74,9 +76,10 @@ class UserRegisterAction {
             
             error_log ('UserRegisterAction validate, $sanitized_params: '.var_export($sanitized_params,true));
 
-            if ( ! CredentialValidator::validate($sanitized_params['username'], $sanitized_params['email'])) {
-                return false;
-            }   
+            $credentials = CredentialValidator::validate($sanitized_params['username'], $sanitized_params['email']);
+            if (is_wp_error($credentials)) {
+                return $credentials;
+            }
 
             // Get user role from block attributes
             $role = ResolveRole::get_role($data);
@@ -84,7 +87,7 @@ class UserRegisterAction {
             error_log ('UserRegisterAction validate, $role: '.var_export($role,true));
 
             if (!$role) {
-                return false;
+                return new \WP_Error('gesimatic_invalid_registration_role', __('The form has no valid registration role.', 'gesimatic-static-forms'));
             }
 
             $sanitized_params['role'] = $role;
@@ -93,7 +96,7 @@ class UserRegisterAction {
         if (! empty($sanitized_params)) {
            return $sanitized_params;
         } else {
-            return false;
+            return new \WP_Error('gesimatic_invalid_registration_form', __('The user registration form could not be identified.', 'gesimatic-static-forms'));
         }
     }
 
@@ -107,14 +110,18 @@ class UserRegisterAction {
 
         error_log ('UserRegisterAction handle, $validated_data: '.var_export($validated_data,true));
 
+        if (is_wp_error($validated_data)) {
+            return CommonResponse::error(['message' => $validated_data->get_error_message()]);
+        }
+
         if (is_array($validated_data) && isset($validated_data['username'], $validated_data['email'], $validated_data['role'])) {
 
             if (!class_exists(SchedulerCore::class) || !did_action('action_scheduler_init')) {
-                return new \WP_Error(
-                    'gesimatic_scheduler_unavailable',
-                    __('User registration is temporarily unavailable.', 'gesimatic-static-forms'),
-                    ['status' => 503]
-                );
+                $response = CommonResponse::error([
+                    'message' => __('Action Scheduler is unavailable for registration cleanup.', 'gesimatic-static-forms'),
+                ]);
+                $response->set_status(503);
+                return $response;
             }
 
             $user_id = wp_insert_user([
@@ -124,11 +131,27 @@ class UserRegisterAction {
                 'role'       => $validated_data['role'],
             ]);
 
-            if (is_wp_error($user_id)) return CommonResponse::error();
+            if (is_wp_error($user_id)) {
+                $message = match ($user_id->get_error_code()) {
+                    'existing_user_login' => __('The username is already registered.', 'gesimatic-static-forms'),
+                    'existing_user_email' => __('The email address is already registered.', 'gesimatic-static-forms'),
+                    default => sprintf(
+                        /* translators: %s: WordPress error code. */
+                        __('WordPress could not create the user account (%s).', 'gesimatic-static-forms'),
+                        sanitize_key((string) $user_id->get_error_code())
+                    ),
+                };
+                return CommonResponse::error(['message' => $message]);
+            }
 
             $marked_pending = update_user_meta($user_id, '_gesimatic_pending_activation', 'pending');
 
-            if (!$marked_pending || !self::schedule_cleanup($user_id)) {
+            if (!$marked_pending) {
+                self::rollback_registration($user_id);
+                return CommonResponse::error(['message' => __('Could not mark the account as pending activation.', 'gesimatic-static-forms')]);
+            }
+
+            if (!self::schedule_cleanup($user_id)) {
                 self::rollback_registration($user_id);
                 return CommonResponse::error(['message' => __('Could not schedule registration cleanup.', 'gesimatic-static-forms')]);
             }
@@ -143,7 +166,7 @@ class UserRegisterAction {
 
             return CommonResponse::success(['message' => 'User registered successfully.']);
         } else {
-            return CommonResponse::error();
+            return CommonResponse::error(['message' => __('The registration data is missing or invalid.', 'gesimatic-static-forms')]);
         }
     }
 

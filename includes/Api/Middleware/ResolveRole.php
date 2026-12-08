@@ -41,10 +41,7 @@ class ResolveRole {
                 $blocks_atts[] = $block['attrs'];
             }
             if (!empty($block['innerBlocks'])) {
-                $result = self::find_blocks_atts($block['innerBlocks'], $block_name);
-                if (! empty($result)) {
-                    $blocks_atts[] = $result;
-                }
+                array_push($blocks_atts, ...self::find_blocks_atts($block['innerBlocks'], $block_name));
             }
         }
         return $blocks_atts;
