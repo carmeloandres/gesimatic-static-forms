@@ -38,7 +38,7 @@ define ('GESIMATIC_STATIC_FORMS_PATH',plugin_dir_path(__FILE__));
 if (function_exists('is_multisite') && is_multisite()) {
     define ('GESIMATIC_STATIC_FORMS_URL',esc_url( network_site_url()).'wp-content/plugins/gesimatic-static-forms/');
 } else { define ('GESIMATIC_STATIC_FORMS_URL',home_url('/wp-content/plugins/gesimatic-static-forms/')); }
-define ('GESIMATIC_STATIC_FORMS_VERSION',426);
+define ('GESIMATIC_STATIC_FORMS_VERSION',428);
 
 /**
  * Loads the Composer autoloader for the plugin.

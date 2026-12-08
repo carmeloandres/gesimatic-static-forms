@@ -40,6 +40,10 @@
             "type": "string",
             "default": "#198754"
         },
+        "backgroundColor": {
+            "type": "string",
+            "default": ""
+        },
         "buttonLabel": {
             "type": "string",
             "default": "Register"

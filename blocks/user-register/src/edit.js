@@ -1,12 +1,12 @@
 import { __ }from '@wordpress/i18n';
 import { useEffect, useState } from "@wordpress/element";
-import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
-import { BaseControl, ColorPalette, PanelBody, SelectControl, ToggleControl, TextControl } from '@wordpress/components';
+import { ColorPalette, useBlockProps, InspectorControls } from '@wordpress/block-editor';
+import { BaseControl, PanelBody, SelectControl, ToggleControl, TextControl } from '@wordpress/components';
 import { getNumberId } from '../../helpers';
 
 export default function Edit({ attributes, setAttributes }) {
 
-    const { elementsColor, nameLabel, emailLabel, showTitle, title, formId, userRole, buttonLabel, redirectUrl } = attributes;
+    const { backgroundColor, elementsColor, nameLabel, emailLabel, showTitle, title, formId, userRole, buttonLabel, redirectUrl } = attributes;
 
     const [availableRoles, setAvailableRoles] = useState([{label: 'subscriber', value: 'subscriber'}])
 
@@ -61,6 +61,18 @@ export default function Edit({ attributes, setAttributes }) {
                             value={ elementsColor }
                             onChange={ ( color ) => setAttributes( { elementsColor: color } ) }
                             clearable={ false }
+                            disableCustomColors={ false }
+                        />
+                    </BaseControl>
+                    <BaseControl
+                        label={ __( 'Background color', 'gesimatic-static-forms' ) }
+                        help={ __( 'It will apply to the entire form.', 'gesimatic-static-forms' ) }
+                    >
+                        <ColorPalette
+                            value={ backgroundColor || undefined }
+                            onChange={ ( color ) => setAttributes( { backgroundColor: color ?? '' } ) }
+                            clearable
+                            disableCustomColors={ false }
                         />
                     </BaseControl>
                     <TextControl
@@ -84,7 +96,7 @@ export default function Edit({ attributes, setAttributes }) {
                 </PanelBody>
             </InspectorControls>
 
-            <div {...useBlockProps()}>
+            <div {...useBlockProps({ style: { backgroundColor: backgroundColor || undefined } })}>
                 { showTitle && <h2 className='gesimatic-form__title'>{title}</h2> }
                 <label className='gesimatic-form__label'>{nameLabel}</label>
                 <input type="text" className='gesimatic-form__input' style={{borderColor:elementsColor}}/>

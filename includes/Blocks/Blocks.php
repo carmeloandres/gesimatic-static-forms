@@ -87,6 +87,13 @@ class Blocks extends Setup{
     function user_register_render_cb($atts){
         global $post;
 
+        $background_style = '';
+        $background_color = $atts['backgroundColor'] ?? '';
+        // Allow color functions and CSS variables within a single declaration.
+        if (is_string($background_color) && preg_match('~\A[a-z0-9_#%.,/()+* -]+\z~i', $background_color)) {
+            $background_style = 'background-color:' . $background_color;
+        }
+
         $output = '';
         $config = [
             "restUrl" => esc_url_raw( rest_url( 'gesimatic-static-forms/v1/user-register' ) ),
@@ -108,6 +115,9 @@ class Blocks extends Setup{
         <form 
             id="<?php echo $atts['formId']; ?>" 
             class="wp-block-gesimatic-static-forms-user-register"
+            <?php if ($background_style !== '') : ?>
+                style="<?php echo esc_attr($background_style); ?>"
+            <?php endif; ?>
             data-config="<?php echo esc_attr(wp_json_encode($config)); ?>"
         >
             <?php if($atts['showTitle'] == true) { ?>
